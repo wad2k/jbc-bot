@@ -1,11 +1,10 @@
 import discord
 import io
-import re
-from typing import Optional
 from discord.ext import commands
 from datetime import datetime, timedelta, timezone
 from utils.henrik_client import HenrikClient
 from utils.account_store import AccountStore
+from utils.player_args import DEFAULT_REGION, parse_player_args
 
 
 class Valorant(commands.Cog):
@@ -14,52 +13,49 @@ class Valorant(commands.Cog):
         self.client = HenrikClient()
         self.accounts = AccountStore()
 
-    async def resolve_riot_id(self, ctx: commands.Context, riot_id: Optional[str], region: str):
+    async def resolve_player(self, ctx: commands.Context, text: str, allow_count: bool = False):
         """
-        Returns (name, tag, region) or (None, None, None) if it couldn't be resolved
+        Returns (name, tag, region, count), or None if it couldn't be resolved
         (and already sent an error message to the user).
 
-        riot_id can be "name#tag", a Discord @mention (uses that user's saved account),
-        or None (uses the command author's saved account).
+        The player can be "name#tag", a Discord @mention (uses that user's saved account),
+        or left out (uses the command author's saved account). A region in the command
+        takes priority over the saved one.
         """
-        # @mention -> look up that user's saved account
-        mention = re.fullmatch(r"<@!?(\d+)>", riot_id) if riot_id else None
-        if mention:
-            user_id = int(mention.group(1))
-            target = next((m for m in ctx.message.mentions if m.id == user_id), None)
+        try:
+            args = parse_player_args(text, allow_count=allow_count)
+        except ValueError as e:
+            await ctx.send(str(e))
+            return None
+
+        if args.name:
+            return args.name, args.tag, args.region or DEFAULT_REGION, args.count
+
+        account = await self.accounts.get_account(args.mention_id or ctx.author.id)
+        if account:
+            region = args.region or account.get("region", DEFAULT_REGION)
+            return account["name"], account["tag"], region, args.count
+
+        if args.mention_id:
+            target = next((m for m in ctx.message.mentions if m.id == args.mention_id), None)
             who = target.display_name if target else "That user"
-            account = await self.accounts.get_account(user_id)
-            if not account:
-                await ctx.send(
-                    f"{who} hasn't set an account yet. They can use `!setaccount name#tag`."
-                )
-                return None, None, None
-            return account["name"], account["tag"], account.get("region", region)
-
-        if riot_id:
-            if "#" not in riot_id:
-                await ctx.send("Please use the format `name#tag`, e.g. `wad2k#jbc`.")
-                return None, None, None
-            name, tag = riot_id.split("#", 1)
-            return name, tag, region
-
-        # No riot_id passed — fall back to the user's saved account
-        account = await self.accounts.get_account(ctx.author.id)
-        if not account:
+            await ctx.send(
+                f"{who} hasn't set an account yet. They can use `!setaccount name#tag`."
+            )
+        else:
             await ctx.send(
                 "You haven't set an account yet. Use `!setaccount name#tag` first, "
                 "or pass one directly, e.g. `!rank wad2k#jbc`."
             )
-            return None, None, None
-
-        return account["name"], account["tag"], account.get("region", region)
+        return None
 
     @commands.command(name="rank")
-    async def rank(self, ctx: commands.Context, riot_id: Optional[str] = None, region: str = "eu"):
+    async def rank(self, ctx: commands.Context, *, args: str = ""):
         """!rank [name#tag] [region]  e.g. !rank wad2k#jbc  |  or just !rank if you've set an account"""
-        name, tag, region = await self.resolve_riot_id(ctx, riot_id, region)
-        if name is None:
+        player = await self.resolve_player(ctx, args)
+        if player is None:
             return
+        name, tag, region, _ = player
 
         status, data = await self.client.get_mmr(region, name, tag)
 
@@ -83,11 +79,12 @@ class Valorant(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.command(name="todayrr")
-    async def todayrr(self, ctx: commands.Context, riot_id: Optional[str] = None, region: str = "eu"):
+    async def todayrr(self, ctx: commands.Context, *, args: str = ""):
         """!todayrr [name#tag] [region]  e.g. !todayrr wad2k#jbc  |  or just !todayrr if you've set an account"""
-        name, tag, region = await self.resolve_riot_id(ctx, riot_id, region)
-        if name is None:
+        player = await self.resolve_player(ctx, args)
+        if player is None:
             return
+        name, tag, region, _ = player
 
         status, data = await self.client.get_mmr_history(region, name, tag)
 
@@ -128,19 +125,14 @@ class Valorant(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.command(name="recentgames")
-    async def recentgames(
-        self,
-        ctx: commands.Context,
-        riot_id: Optional[str] = None,
-        region: str = "eu",
-        count: int = 5,
-    ):
+    async def recentgames(self, ctx: commands.Context, *, args: str = ""):
         """!recentgames [name#tag] [region] [count]  e.g. !recentgames wad2k#jbc eu 8  |  or just !recentgames"""
-        name, tag, region = await self.resolve_riot_id(ctx, riot_id, region)
-        if name is None:
+        player = await self.resolve_player(ctx, args, allow_count=True)
+        if player is None:
             return
+        name, tag, region, count = player
 
-        count = max(1, min(count, 10))  # keep it between 1 and 10
+        count = 5 if count is None else max(1, min(count, 10))  # keep it between 1 and 10
 
         # Change mode="competitive" to None to include every queue (unrated, deathmatch, etc.)
         status, data = await self.client.get_match_history(
@@ -251,11 +243,7 @@ class Valorant(commands.Cog):
     @commands.command(name="crosshair")
     async def crosshair(self, ctx: commands.Context, *, code: str):
         """!crosshair <code> e.g. !crosshair 0;P;h;0;0l;5;0v;3;0g;1;0o;2;0a;1;0f;0;1b;0"""
-        try:
-            status, data = await self.client.get_crosshair(code)
-        except Exception as e:
-            await ctx.send(f"Error fetching crosshair: {e}")
-            raise
+        status, data = await self.client.get_crosshair(code)
 
         if status != 200:
             await ctx.send(f"Couldn't fetch crosshair` (status {status}).")
@@ -267,13 +255,19 @@ class Valorant(commands.Cog):
         await ctx.send(embed=embed, file=file)
 
     @commands.command(name="setaccount")
-    async def setaccount(self, ctx: commands.Context, riot_id: str, region: str = "eu"):
+    async def setaccount(self, ctx: commands.Context, *, args: str):
         """!setaccount <name>#<tag> [region]  e.g. !setaccount wad2k#jbc"""
-        if "#" not in riot_id:
+        try:
+            player = parse_player_args(args)
+        except ValueError as e:
+            await ctx.send(str(e))
+            return
+        if player.name is None:
             await ctx.send("Please use the format `name#tag`, e.g. `wad2k#jbc`.")
             return
 
-        name, tag = riot_id.split("#", 1)
+        name, tag = player.name, player.tag
+        region = player.region or DEFAULT_REGION
 
         # Optional: validate the account actually exists before saving it
         status, _ = await self.client.get_mmr(region, name, tag)
