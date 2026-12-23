@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 
 import discord
@@ -7,6 +8,8 @@ from dotenv import load_dotenv
 from easterEggs import RESPONSES
 
 load_dotenv()
+
+log = logging.getLogger(__name__)
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -34,6 +37,22 @@ async def on_message(message):
         await message.channel.send(reply)
 
     await bot.process_commands(message)
+
+
+@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandNotFound):
+        return
+
+    # Bad or missing arguments: the command's docstring doubles as its usage text
+    if isinstance(error, commands.UserInputError):
+        await ctx.send(f"Usage: {ctx.command.help}")
+        return
+
+    # Anything else is a bug or an API problem: keep the traceback, tell the user
+    log.error("Error in !%s", ctx.command, exc_info=error)
+    await ctx.send("Something went wrong running that command. Try again in a bit.")
+
 
 async def main():
     async with bot:
