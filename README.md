@@ -6,7 +6,9 @@ a discord bot (WIP) with valorant and football (currently only chelsea) integrat
  
 All commands use the `!` prefix. Arguments in `[square brackets]` are optional, and `<angle brackets>` are required.
  
-Wherever a command takes `[name#tag]`, you can leave it out if you've saved an account with `!setaccount`. `[region]` defaults to `eu` (other options include `na`, `ap` and `kr`).
+Wherever a command takes `[name#tag]`, you can leave it out if you've saved an account with `!setaccount`. `[region]` defaults to `eu` (other options are `na`, `ap`, `kr`, `latam` and `br`).
+
+Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention someone to use their saved account: `!rank @someone`.
  
 ### Quick reference
  
@@ -44,6 +46,7 @@ Lists recent competitive games. Each game shows the map, agent, K/D/A (with KDA 
 !recentgames
 !recentgames wad2k#jbc
 !recentgames wad2k#jbc eu 8
+!recentgames 8
 ```
  
 ### Crosshair

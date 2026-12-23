@@ -1,8 +1,14 @@
 import os
+from urllib.parse import quote
 
 import aiohttp
 
 BASE_URL = "https://api.henrikdev.xyz"
+
+
+def _riot_path(name: str, tag: str) -> str:
+    """Riot IDs can contain spaces and other characters that aren't URL-safe."""
+    return f"{quote(name, safe='')}/{quote(tag, safe='')}"
 
 
 class HenrikClient:
@@ -25,10 +31,10 @@ class HenrikClient:
                 return resp.status, data
 
     async def get_account(self, name: str, tag: str):
-        return await self._get(f"/valorant/v2/account/{name}/{tag}")
+        return await self._get(f"/valorant/v2/account/{_riot_path(name, tag)}")
 
     async def get_mmr(self, region: str, name: str, tag: str):
-        return await self._get(f"/valorant/v2/mmr/{region}/{name}/{tag}")
+        return await self._get(f"/valorant/v2/mmr/{region}/{_riot_path(name, tag)}")
 
     async def get_match_history(
         self,
@@ -44,11 +50,11 @@ class HenrikClient:
         if size:
             params["size"] = size
         return await self._get(
-            f"/valorant/v3/matches/{region}/{name}/{tag}", params=params or None
+            f"/valorant/v3/matches/{region}/{_riot_path(name, tag)}", params=params or None
         )
 
     async def get_mmr_history(self, region: str, name: str, tag: str, platform: str = "pc"):
-        return await self._get(f"/valorant/v2/mmr-history/{region}/{platform}/{name}/{tag}")
+        return await self._get(f"/valorant/v2/mmr-history/{region}/{platform}/{_riot_path(name, tag)}")
 
     async def get_crosshair(self, code: str):
         return await self._get(f"/valorant/v1/crosshair/generate", params={"id": code})
