@@ -25,8 +25,9 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
 | `!r6stats [username] [platform]` | Shows R6 level, W/L and K/D for this season |
 | `!r6ops [username] [platform]` | Shows most played R6 operators |
 | `!r6setaccount <username> [platform]` | Saves your R6 username so you can skip it in other R6 commands |
-| `!r6myaccount` | Shows your saved R6 account |
-| `!r6clearaccount` | Removes your saved R6 account |
+| `!r6setdefault <platform>` | Picks which of your saved R6 accounts is used by default |
+| `!r6myaccount` | Shows your saved R6 accounts |
+| `!r6clearaccount [platform]` | Removes your saved R6 accounts, or just one |
  
 ### Stats
  
@@ -107,17 +108,27 @@ Lists the five most played attackers and defenders, with rounds played, K/D and 
 ```
 
 **`!r6setaccount <username> [platform]`**
-Saves your R6 username (and platform) to your Discord user. The bot checks the account exists before saving it.
+Saves your R6 username for a platform to your Discord user. The bot checks the account exists before saving it. You can save one per platform, and the first one is your default.
 ```
 !r6setaccount wad2k
-!r6setaccount wad2k psn
+!r6setaccount wad2k xbox
+```
+
+**`!r6setdefault <platform>`**
+Picks which saved account is used when you leave out the username. Add a platform to use another one, e.g. `!r6rank pc`.
+```
+!r6setdefault xbox
 ```
 
 **`!r6myaccount`**
-Shows the R6 account you currently have saved.
+Shows the R6 accounts you currently have saved, and which is the default.
 
-**`!r6clearaccount`**
-Removes your saved R6 account.
+**`!r6clearaccount [platform]`**
+Removes all your saved R6 accounts, or just the one for that platform.
+```
+!r6clearaccount
+!r6clearaccount xbox
+```
 
 
 ## Dev Setup (for those who want to contribute 🤓)
