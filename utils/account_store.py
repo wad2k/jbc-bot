@@ -20,10 +20,10 @@ class AccountStore:
         with open(self.path, "w") as f:
             json.dump(data, f, indent=2)
 
-    async def set_account(self, discord_id: int, name: str, tag: str, region: str):
+    async def set_account(self, discord_id: int, **account):
         async with self._lock:
             data = self._read()
-            data[str(discord_id)] = {"name": name, "tag": tag, "region": region}
+            data[str(discord_id)] = account
             self._write(data)
 
     async def get_account(self, discord_id: int):

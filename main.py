@@ -19,6 +19,7 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 INITIAL_EXTENSIONS = [
     "cogs.valorant",
     "cogs.football",
+    "cogs.siege",
 ]
 
 @bot.event
@@ -47,6 +48,11 @@ async def on_command_error(ctx, error):
     # Bad or missing arguments: the command's docstring doubles as its usage text
     if isinstance(error, commands.UserInputError):
         await ctx.send(f"Usage: {ctx.command.help}")
+        return
+
+    # Raised on purpose by a check, with a message meant for the user
+    if isinstance(error, commands.CheckFailure):
+        await ctx.send(str(error))
         return
 
     # Anything else is a bug or an API problem: keep the traceback, tell the user

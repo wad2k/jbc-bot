@@ -1,0 +1,265 @@
+import re
+
+import discord
+from discord.ext import commands
+
+from utils.account_store import AccountStore
+from utils.r6_client import R6Client
+
+# What people type -> what the API calls it
+PLATFORMS = {
+    "pc": "uplay", "uplay": "uplay", "ubi": "uplay",
+    "psn": "psn", "ps": "psn", "ps4": "psn", "ps5": "psn", "playstation": "psn",
+    "xbox": "xbl", "xbl": "xbl",
+}
+PLATFORM_NAMES = {"uplay": "PC", "psn": "PlayStation", "xbl": "Xbox"}
+DEFAULT_PLATFORM = "uplay"
+
+TIERS = ["Copper", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Champion"]
+DIVISIONS = ["V", "IV", "III", "II", "I"]
+
+
+def rank_name(rank_id: int) -> str:
+    """Rank ids count up from 1 (Copper V), five divisions per tier. 0 is unranked."""
+    if not rank_id:
+        return "Unranked"
+    tier, division = divmod(rank_id - 1, len(DIVISIONS))
+    if not 0 <= tier < len(TIERS):
+        return f"Unknown rank ({rank_id})"
+    return f"{TIERS[tier]} {DIVISIONS[division]}"
+
+
+def parse_siege_args(text: str):
+    """
+    Parses "[username | @mention] [platform]" into (name, mention_id, platform).
+    Anything left out is None. Xbox names may contain spaces, so the platform is only
+    read from the last word. Quote a username that is also a platform, e.g. "pc".
+    """
+    text = re.sub("[“”]", '"', text).strip()
+    rest, _, last = text.rpartition(" ")
+    platform = PLATFORMS.get(last.lower())
+    if platform:
+        text = rest.strip()
+
+    if mention := re.fullmatch(r"<@!?(\d+)>", text):
+        return None, int(mention.group(1)), platform
+    return text.strip('"').strip() or None, None, platform
+
+
+def season_boards(data: dict) -> dict:
+    """Returns {playlist id: this season's profile} for playlists the player has played."""
+    boards = {}
+    for family in (data.get("stats") or {}).get("platform_families_full_profiles") or []:
+        for board in family.get("board_ids_full_profiles") or []:
+            profiles = board.get("full_profiles") or []
+            if profiles and any(win_loss(profiles[0])):
+                boards[board.get("board_id", "unknown")] = profiles[0]
+    return boards
+
+
+def win_loss(season: dict):
+    outcomes = (season.get("season_statistics") or {}).get("match_outcomes") or {}
+    return outcomes.get("wins", 0), outcomes.get("losses", 0)
+
+
+def record(season: dict) -> str:
+    stats = season.get("season_statistics") or {}
+    wins, losses = win_loss(season)
+    kills, deaths = stats.get("kills", 0), stats.get("deaths", 0)
+    return (
+        f"{wins}W {losses}L ({wins / max(wins + losses, 1):.0%})\n"
+        f"{kills / max(deaths, 1):.2f} K/D ({kills}/{deaths})"
+    )
+
+
+def board_title(board_id: str) -> str:
+    return re.sub(r"[_-]+", " ", board_id).title()
+
+
+class Siege(commands.Cog):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        self.client = R6Client()
+        self.accounts = AccountStore("data/r6_accounts.json")
+
+    async def cog_check(self, ctx: commands.Context):
+        if not self.client.api_key:
+            raise commands.CheckFailure(
+                "R6 commands aren't set up yet: the bot needs an `R6_API_KEY`."
+            )
+        return True
+
+    async def resolve_player(self, ctx: commands.Context, text: str):
+        """Returns (name, platform), or None if it already sent an error message."""
+        name, mention_id, platform = parse_siege_args(text)
+        if name:
+            return name, platform or DEFAULT_PLATFORM
+
+        account = await self.accounts.get_account(mention_id or ctx.author.id)
+        if account:
+            return account["name"], platform or account["platform"]
+
+        if mention_id:
+            await ctx.send(
+                "They haven't set an R6 account yet. They can use `!r6setaccount username`."
+            )
+        else:
+            await ctx.send(
+                "You haven't set an R6 account yet. Use `!r6setaccount username` first, "
+                "or pass one directly, e.g. `!r6rank username pc`."
+            )
+        return None
+
+    async def send_api_error(self, ctx: commands.Context, status: int, name: str, platform: str):
+        if status == 404:
+            message = f"Couldn't find `{name}` on {PLATFORM_NAMES[platform]}."
+        elif status in (401, 403):
+            message = "The R6 API rejected the bot's API key."
+        elif status == 429:
+            message = "The bot has hit the R6 API's rate limit. Try again later."
+        else:
+            message = f"Couldn't fetch R6 stats for `{name}` (status {status})."
+        await ctx.send(message)
+
+    def embed(self, name: str, platform: str, title: str, data: dict) -> discord.Embed:
+        embed = discord.Embed(
+            title=f"{discord.utils.escape_markdown(name)} — {title}", color=discord.Color.orange()
+        )
+        embed.set_footer(text=PLATFORM_NAMES[platform])
+        picture = (data.get("account") or {}).get("profilePicture")
+        if picture:
+            embed.set_thumbnail(url=picture)
+        return embed
+
+    @commands.command(name="r6rank")
+    async def r6rank(self, ctx: commands.Context, *, args: str = ""):
+        """!r6rank [username] [platform]  e.g. !r6rank wad2k pc  |  or just !r6rank if you've set an account"""
+        player = await self.resolve_player(ctx, args)
+        if player is None:
+            return
+        name, platform = player
+
+        status, data = await self.client.get_profile(name, platform)
+        if status != 200:
+            await self.send_api_error(ctx, status, name, platform)
+            return
+
+        # Ranked is split into more than one playlist (Solo/Duo and Flex), so show each
+        embed = self.embed(name, platform, "Ranked", data)
+        for board_id, season in season_boards(data).items():
+            if "ranked" not in board_id or "unranked" in board_id:
+                continue
+            profile = season.get("profile") or {}
+            embed.add_field(
+                name=board_title(board_id),
+                value=(
+                    f"**{rank_name(profile.get('rank', 0))}** — {profile.get('rank_points', 0)} RP\n"
+                    f"Peak: {rank_name(profile.get('max_rank', 0))}\n{record(season)}"
+                ),
+            )
+        if not embed.fields:
+            embed.description = "No ranked games this season."
+        await ctx.send(embed=embed)
+
+    @commands.command(name="r6stats")
+    async def r6stats(self, ctx: commands.Context, *, args: str = ""):
+        """!r6stats [username] [platform]  e.g. !r6stats wad2k pc  |  or just !r6stats if you've set an account"""
+        player = await self.resolve_player(ctx, args)
+        if player is None:
+            return
+        name, platform = player
+
+        status, data = await self.client.get_profile(name, platform)
+        if status != 200:
+            await self.send_api_error(ctx, status, name, platform)
+            return
+
+        embed = self.embed(name, platform, "This Season", data)
+        level = (data.get("account") or {}).get("level")
+        if level:
+            embed.description = f"Level {level}"
+        for board_id, season in season_boards(data).items():
+            embed.add_field(name=board_title(board_id), value=record(season))
+        if not embed.fields:
+            embed.description = f"{embed.description or ''}\nNo games this season.".strip()
+        await ctx.send(embed=embed)
+
+    @commands.command(name="r6ops")
+    async def r6ops(self, ctx: commands.Context, *, args: str = ""):
+        """!r6ops [username] [platform]  e.g. !r6ops wad2k pc  |  or just !r6ops if you've set an account"""
+        player = await self.resolve_player(ctx, args)
+        if player is None:
+            return
+        name, platform = player
+
+        status, data = await self.client.get_operators(name, platform)
+        if status != 200:
+            await self.send_api_error(ctx, status, name, platform)
+            return
+
+        operators = (data.get("operators") or {}).get("operators") or []
+        operators = [op for op in operators if op.get("roundsPlayed")]
+        if not operators:
+            await ctx.send(f"No operator stats found for `{name}`.")
+            return
+
+        embed = self.embed(name, platform, "Top Operators", data)
+        # Attackers and defenders separately, most played first
+        sides = {}
+        for op in sorted(operators, key=lambda op: op["roundsPlayed"], reverse=True):
+            sides.setdefault((op.get("side") or "Operators").title(), []).append(op)
+        for side, ops in sides.items():
+            lines = []
+            for op in ops[:5]:
+                line = f"**{op.get('operator', 'Unknown').title()}** — {op['roundsPlayed']} rounds"
+                if op.get("kd") is not None:
+                    line += f" • {op['kd']:.2f} K/D"
+                if op.get("winPercent") is not None:
+                    line += f" • {op['winPercent']:.0f}% win"
+                lines.append(line)
+            embed.add_field(name=side, value="\n".join(lines), inline=False)
+
+        season = (data.get("filters") or {}).get("seasonYear")
+        if season:
+            embed.set_footer(text=f"{PLATFORM_NAMES[platform]} • Season: {season}")
+        await ctx.send(embed=embed)
+
+    @commands.command(name="r6setaccount")
+    async def r6setaccount(self, ctx: commands.Context, *, args: str):
+        """!r6setaccount <username> [platform]  e.g. !r6setaccount wad2k pc"""
+        name, _, platform = parse_siege_args(args)
+        if not name:
+            await ctx.send("Please include your username, e.g. `!r6setaccount wad2k pc`.")
+            return
+        platform = platform or DEFAULT_PLATFORM
+
+        status, _ = await self.client.get_profile(name, platform)
+        if status != 200:
+            await self.send_api_error(ctx, status, name, platform)
+            return
+
+        await self.accounts.set_account(ctx.author.id, name=name, platform=platform)
+        await ctx.send(f"✅ R6 account set to `{name}` ({PLATFORM_NAMES[platform]}).")
+
+    @commands.command(name="r6myaccount")
+    async def r6myaccount(self, ctx: commands.Context):
+        """!r6myaccount  — shows the R6 account you've saved"""
+        account = await self.accounts.get_account(ctx.author.id)
+        if not account:
+            await ctx.send("You haven't set an R6 account yet. Use `!r6setaccount username`.")
+            return
+        await ctx.send(
+            f"Your saved R6 account: `{account['name']}` ({PLATFORM_NAMES[account['platform']]})"
+        )
+
+    @commands.command(name="r6clearaccount")
+    async def r6clearaccount(self, ctx: commands.Context):
+        """!r6clearaccount  — removes your saved R6 account"""
+        if await self.accounts.clear_account(ctx.author.id):
+            await ctx.send("Your saved R6 account has been removed.")
+        else:
+            await ctx.send("You don't have an R6 account set.")
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Siege(bot))
