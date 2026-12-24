@@ -82,10 +82,10 @@ Removes your saved account.
 
 These need an `R6_API_KEY` in the bot's `.env` (from [r6.arenyze.com](https://r6.arenyze.com/)).
 
-`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. Results can be up to 5 minutes old.
+`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. Results are kept for 5 minutes, as the free API plan allows 300 requests a day. If the API only has older data, the reply says how old it is.
 
 **`!r6rank [username] [platform]`**
-Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist played this season.
+Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Duo and Flex) played this season.
 ```
 !r6rank wad2k
 !r6rank wad2k xbox
@@ -100,7 +100,7 @@ Shows level, plus W/L and K/D for every playlist played this season.
 ```
 
 **`!r6ops [username] [platform]`**
-Lists the five most played attackers and defenders, with rounds played, K/D and win rate.
+Lists the five most played attackers and defenders, with rounds played, K/D and round win rate, across all seasons.
 ```
 !r6ops wad2k
 !r6ops
