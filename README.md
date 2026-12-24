@@ -1,6 +1,6 @@
 # JBC Discord Bot
 
-a discord bot (WIP) with valorant and football (currently only chelsea) integrations, running on my homelab.
+a discord bot (WIP) with valorant, rainbow six siege and football (currently only chelsea) integrations, running on my homelab.
 
 ## Commands
  
@@ -21,6 +21,12 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
 | `!setaccount <name#tag> [region]` | Saves your Riot ID so you can skip it in other commands |
 | `!myaccount` | Shows your saved account |
 | `!clearaccount` | Removes your saved account |
+| `!r6rank [username] [platform]` | Shows R6 rank, RP and W/L for each ranked playlist |
+| `!r6stats [username] [platform]` | Shows R6 level, W/L and K/D for this season |
+| `!r6ops [username] [platform]` | Shows most played R6 operators |
+| `!r6setaccount <username> [platform]` | Saves your R6 username so you can skip it in other R6 commands |
+| `!r6myaccount` | Shows your saved R6 account |
+| `!r6clearaccount` | Removes your saved R6 account |
  
 ### Stats
  
@@ -71,6 +77,47 @@ Shows the account you currently have saved.
  
 **`!clearaccount`**
 Removes your saved account.
+
+### Rainbow Six Siege
+
+These need an `R6_API_KEY` in the bot's `.env` (from [r6.arenyze.com](https://r6.arenyze.com/)).
+
+`[platform]` defaults to `pc` (other options are `psn` and `xbox`). R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. Results can be up to 5 minutes old.
+
+**`!r6rank [username] [platform]`**
+Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist played this season.
+```
+!r6rank wad2k
+!r6rank wad2k xbox
+!r6rank
+```
+
+**`!r6stats [username] [platform]`**
+Shows level, plus W/L and K/D for every playlist played this season.
+```
+!r6stats wad2k
+!r6stats
+```
+
+**`!r6ops [username] [platform]`**
+Lists the five most played attackers and defenders, with rounds played, K/D and win rate.
+```
+!r6ops wad2k
+!r6ops
+```
+
+**`!r6setaccount <username> [platform]`**
+Saves your R6 username (and platform) to your Discord user. The bot checks the account exists before saving it.
+```
+!r6setaccount wad2k
+!r6setaccount wad2k psn
+```
+
+**`!r6myaccount`**
+Shows the R6 account you currently have saved.
+
+**`!r6clearaccount`**
+Removes your saved R6 account.
 
 
 ## Dev Setup (for those who want to contribute 🤓)

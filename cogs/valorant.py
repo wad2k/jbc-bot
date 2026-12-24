@@ -278,7 +278,7 @@ class Valorant(commands.Cog):
             )
             return
 
-        await self.accounts.set_account(ctx.author.id, name, tag, region)
+        await self.accounts.set_account(ctx.author.id, name=name, tag=tag, region=region)
         await ctx.send(f"✅ Account set to `{name}#{tag}` ({region}). Future commands will use this by default.")
 
     @commands.command(name="myaccount")
