@@ -5,7 +5,13 @@ import aiohttp
 
 BASE_URL = "https://public-api.arenyze.com/r6/api"
 CACHE_SECONDS = 300
+STALE_CACHE_SECONDS = 60  # the API is already fetching a newer copy, so check back sooner
 TIMEOUT = aiohttp.ClientTimeout(total=20)
+
+
+def _is_stale(data: dict) -> bool:
+    blocks = [data, *data.values()]
+    return any(isinstance(b, dict) and (b.get("_cache") or {}).get("stale") for b in blocks)
 
 
 class R6Client:
@@ -32,7 +38,8 @@ class R6Client:
                     return resp.status, None
                 data = await resp.json()
 
-        self._cache[key] = (now + CACHE_SECONDS, data)
+        ttl = STALE_CACHE_SECONDS if _is_stale(data) else CACHE_SECONDS
+        self._cache[key] = (now + ttl, data)
         return 200, data
 
     async def get_profile(self, name: str, platform: str):

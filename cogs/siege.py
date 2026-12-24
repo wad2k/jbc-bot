@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+from datetime import datetime
 
 import discord
 from discord.ext import commands
@@ -20,6 +21,14 @@ PLATFORM_NAMES = {"uplay": "PC", "psn": "PlayStation", "xbl": "Xbox"}
 
 TIERS = ["Copper", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Champion"]
 DIVISIONS = ["V", "IV", "III", "II", "I"]
+LEGEND_POINTS = 5000  # Legend keeps Champion I's rank id, so only the points tell them apart
+
+PLAYLISTS = {
+    "ranked_solo": "Ranked Solo/Duo",
+    "ranked": "Ranked Flex",
+    "standard": "Standard",
+    "casual": "Casual",
+}
 
 
 def default_platform() -> str:
@@ -31,10 +40,16 @@ def default_platform() -> str:
     return PLATFORMS[value]
 
 
-def rank_name(rank_id: int) -> str:
+def rank_text(rank_id: int, points: int) -> str:
     """Rank ids count up from 1 (Copper V), five divisions per tier. 0 is unranked."""
     if not rank_id:
         return "Unranked"
+    return f"{rank_name(rank_id, points)} — {points:,} RP"
+
+
+def rank_name(rank_id: int, points: int) -> str:
+    if rank_id == len(TIERS) * len(DIVISIONS) and points >= LEGEND_POINTS:
+        return "Legend"
     tier, division = divmod(rank_id - 1, len(DIVISIONS))
     if not 0 <= tier < len(TIERS):
         return f"Unknown rank ({rank_id})"
@@ -59,14 +74,31 @@ def parse_siege_args(text: str):
 
 
 def season_boards(data: dict) -> dict:
-    """Returns {playlist id: this season's profile} for playlists the player has played."""
+    """
+    Returns {playlist id: this season's profile} for playlists the player has played.
+    The API gives the last season played in each playlist, which can be an old one.
+    """
+    season_data = (data.get("seasons") or {}).get("data") or {}
+    current = (season_data.get("metadata") or {}).get("currentSeason")
     boards = {}
     for family in (data.get("stats") or {}).get("platform_families_full_profiles") or []:
         for board in family.get("board_ids_full_profiles") or []:
             profiles = board.get("full_profiles") or []
             if profiles and any(win_loss(profiles[0])):
                 boards[board.get("board_id", "unknown")] = profiles[0]
-    return boards
+
+    if current is None:
+        current = max((season.get("season_id", 0) for season in boards.values()), default=0)
+    return {k: v for k, v in boards.items() if v.get("season_id") == current}
+
+
+def stale_note(block: dict):
+    """The API may serve an old copy while it fetches a new one. Says how old, if so."""
+    cache = (block or {}).get("_cache") or {}
+    if not cache.get("stale") or not cache.get("fetchedAt"):
+        return None
+    fetched = datetime.fromisoformat(cache["fetchedAt"].replace("Z", "+00:00"))
+    return f"-# Data from <t:{int(fetched.timestamp())}:R>, try again in a minute for an update"
 
 
 def win_loss(season: dict):
@@ -85,7 +117,7 @@ def record(season: dict) -> str:
 
 
 def board_title(board_id: str) -> str:
-    return re.sub(r"[_-]+", " ", board_id).title()
+    return PLAYLISTS.get(board_id) or re.sub(r"[_-]+", " ", board_id).title()
 
 
 class Siege(commands.Cog):
@@ -166,12 +198,13 @@ class Siege(commands.Cog):
             embed.add_field(
                 name=board_title(board_id),
                 value=(
-                    f"**{rank_name(profile.get('rank', 0))}** — {profile.get('rank_points', 0)} RP\n"
-                    f"Peak: {rank_name(profile.get('max_rank', 0))}\n{record(season)}"
+                    f"**{rank_text(profile.get('rank', 0), profile.get('rank_points', 0))}**\n"
+                    f"Peak: {rank_text(profile.get('max_rank', 0), profile.get('max_rank_points', 0))}\n"
+                    f"{record(season)}"
                 ),
             )
-        if not embed.fields:
-            embed.description = "No ranked games this season."
+        notes = [None if embed.fields else "No ranked games this season.", stale_note(data.get("stats"))]
+        embed.description = "\n".join(filter(None, notes))
         await ctx.send(embed=embed)
 
     @commands.command(name="r6stats")
@@ -189,12 +222,14 @@ class Siege(commands.Cog):
 
         embed = self.embed(name, platform, "This Season", data)
         level = (data.get("account") or {}).get("level")
-        if level:
-            embed.description = f"Level {level}"
         for board_id, season in season_boards(data).items():
             embed.add_field(name=board_title(board_id), value=record(season))
-        if not embed.fields:
-            embed.description = f"{embed.description or ''}\nNo games this season.".strip()
+        notes = [
+            f"Level {level}" if level else None,
+            None if embed.fields else "No games this season.",
+            stale_note(data.get("stats")),
+        ]
+        embed.description = "\n".join(filter(None, notes))
         await ctx.send(embed=embed)
 
     @commands.command(name="r6ops")
@@ -220,21 +255,23 @@ class Siege(commands.Cog):
         # Attackers and defenders separately, most played first
         sides = {}
         for op in sorted(operators, key=lambda op: op["roundsPlayed"], reverse=True):
-            sides.setdefault((op.get("side") or "Operators").title(), []).append(op)
+            sides.setdefault((op.get("side") or "Operator").title(), []).append(op)
         for side, ops in sides.items():
             lines = []
             for op in ops[:5]:
-                line = f"**{op.get('operator', 'Unknown').title()}** — {op['roundsPlayed']} rounds"
+                line = f"**{op.get('operator', 'Unknown').strip().title()}** — {op['roundsPlayed']} rounds"
                 if op.get("kd") is not None:
                     line += f" • {op['kd']:.2f} K/D"
                 if op.get("winPercent") is not None:
-                    line += f" • {op['winPercent']:.0f}% win"
+                    line += f" • {op['winPercent']:.0f}% of rounds won"
                 lines.append(line)
-            embed.add_field(name=side, value="\n".join(lines), inline=False)
+            embed.add_field(name=f"{side}s", value="\n".join(lines), inline=False)
 
         season = (data.get("filters") or {}).get("seasonYear")
         if season:
-            embed.set_footer(text=f"{PLATFORM_NAMES[platform]} • Season: {season}")
+            seasons = "All seasons" if season == "all" else season
+            embed.set_footer(text=f"{PLATFORM_NAMES[platform]} • {seasons}")
+        embed.description = stale_note(data) or stale_note(data["operators"])
         await ctx.send(embed=embed)
 
     @commands.command(name="r6setaccount")
