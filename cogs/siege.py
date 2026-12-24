@@ -18,6 +18,7 @@ PLATFORMS = {
     "xbox": "xbl", "xbl": "xbl",
 }
 PLATFORM_NAMES = {"uplay": "PC", "psn": "PlayStation", "xbl": "Xbox"}
+PLATFORM_ARGS = {"uplay": "pc", "psn": "psn", "xbl": "xbox"}
 
 TIERS = ["Copper", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Champion"]
 DIVISIONS = ["V", "IV", "III", "II", "I"]
@@ -140,17 +141,20 @@ class Siege(commands.Cog):
         if name:
             return name, platform or self.default_platform
 
-        account = await self.accounts.get_account(mention_id or ctx.author.id)
-        if account:
-            return account["name"], platform or account["platform"]
+        # Saved as {"default": platform, "names": {platform: username}}
+        saved = await self.accounts.get_account(mention_id or ctx.author.id)
+        if saved:
+            platform = platform or saved["default"]
+            if platform in saved["names"]:
+                return saved["names"][platform], platform
 
+        kind = f"{PLATFORM_NAMES[platform]} account" if saved else "R6 account"
+        example = f"!r6setaccount username {PLATFORM_ARGS[platform]}" if saved else "!r6setaccount username"
         if mention_id:
-            await ctx.send(
-                "They haven't set an R6 account yet. They can use `!r6setaccount username`."
-            )
+            await ctx.send(f"They haven't saved their {kind} yet. They can use `{example}`.")
         else:
             await ctx.send(
-                "You haven't set an R6 account yet. Use `!r6setaccount username` first, "
+                f"You haven't saved your {kind} yet. Use `{example}` first, "
                 "or pass one directly, e.g. `!r6rank username pc`."
             )
         return None
@@ -288,27 +292,81 @@ class Siege(commands.Cog):
             await self.send_api_error(ctx, status, name, platform)
             return
 
-        await self.accounts.set_account(ctx.author.id, name=name, platform=platform)
-        await ctx.send(f"✅ R6 account set to `{name}` ({PLATFORM_NAMES[platform]}).")
+        saved = await self.accounts.get_account(ctx.author.id) or {"default": platform, "names": {}}
+        saved["names"][platform] = name
+        await self.accounts.set_account(ctx.author.id, **saved)
+
+        message = f"✅ {PLATFORM_NAMES[platform]} account set to `{name}`."
+        if saved["default"] != platform:
+            message += (
+                f" Your default is still {PLATFORM_NAMES[saved['default']]}. "
+                f"Use `!r6setdefault {PLATFORM_ARGS[platform]}` to change it."
+            )
+        await ctx.send(message)
+
+    @commands.command(name="r6setdefault")
+    async def r6setdefault(self, ctx: commands.Context, platform: str):
+        """!r6setdefault <platform>  e.g. !r6setdefault xbox"""
+        platform = PLATFORMS.get(platform.lower())
+        if not platform:
+            await ctx.send("Platforms are `pc`, `psn` and `xbox`.")
+            return
+
+        saved = await self.accounts.get_account(ctx.author.id)
+        if not saved or platform not in saved["names"]:
+            await ctx.send(
+                f"You haven't saved your {PLATFORM_NAMES[platform]} account yet. "
+                f"Use `!r6setaccount username {PLATFORM_ARGS[platform]}` first."
+            )
+            return
+
+        saved["default"] = platform
+        await self.accounts.set_account(ctx.author.id, **saved)
+        await ctx.send(f"✅ Your default is now {PLATFORM_NAMES[platform]} (`{saved['names'][platform]}`).")
 
     @commands.command(name="r6myaccount")
     async def r6myaccount(self, ctx: commands.Context):
-        """!r6myaccount  — shows the R6 account you've saved"""
-        account = await self.accounts.get_account(ctx.author.id)
-        if not account:
+        """!r6myaccount  — shows the R6 accounts you've saved"""
+        saved = await self.accounts.get_account(ctx.author.id)
+        if not saved:
             await ctx.send("You haven't set an R6 account yet. Use `!r6setaccount username`.")
             return
-        await ctx.send(
-            f"Your saved R6 account: `{account['name']}` ({PLATFORM_NAMES[account['platform']]})"
-        )
+        lines = [
+            f"{PLATFORM_NAMES[platform]}: `{name}`{' (default)' if platform == saved['default'] else ''}"
+            for platform, name in saved["names"].items()
+        ]
+        await ctx.send("Your saved R6 accounts:\n" + "\n".join(lines))
 
     @commands.command(name="r6clearaccount")
-    async def r6clearaccount(self, ctx: commands.Context):
-        """!r6clearaccount  — removes your saved R6 account"""
-        if await self.accounts.clear_account(ctx.author.id):
-            await ctx.send("Your saved R6 account has been removed.")
-        else:
+    async def r6clearaccount(self, ctx: commands.Context, platform: str = ""):
+        """!r6clearaccount [platform]  e.g. !r6clearaccount xbox  |  or just !r6clearaccount to remove all of them"""
+        saved = await self.accounts.get_account(ctx.author.id)
+        if not saved:
             await ctx.send("You don't have an R6 account set.")
+            return
+        if not platform:
+            await self.accounts.clear_account(ctx.author.id)
+            await ctx.send("Your saved R6 accounts have been removed.")
+            return
+
+        platform = PLATFORMS.get(platform.lower())
+        if not platform:
+            await ctx.send("Platforms are `pc`, `psn` and `xbox`.")
+            return
+        if platform not in saved["names"]:
+            await ctx.send(f"You don't have a saved {PLATFORM_NAMES[platform]} account.")
+            return
+
+        message = f"Your saved {PLATFORM_NAMES[platform]} account has been removed."
+        del saved["names"][platform]
+        if not saved["names"]:
+            await self.accounts.clear_account(ctx.author.id)
+        else:
+            if saved["default"] == platform:
+                saved["default"] = next(iter(saved["names"]))
+                message += f" Your default is now {PLATFORM_NAMES[saved['default']]}."
+            await self.accounts.set_account(ctx.author.id, **saved)
+        await ctx.send(message)
 
 
 async def setup(bot: commands.Bot):
