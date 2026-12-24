@@ -82,7 +82,7 @@ Removes your saved account.
 
 These need an `R6_API_KEY` in the bot's `.env` (from [r6.arenyze.com](https://r6.arenyze.com/)).
 
-`[platform]` defaults to `pc` (other options are `psn` and `xbox`). R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. Results can be up to 5 minutes old.
+`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. Results can be up to 5 minutes old.
 
 **`!r6rank [username] [platform]`**
 Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist played this season.

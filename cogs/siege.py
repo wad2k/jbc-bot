@@ -1,3 +1,5 @@
+import logging
+import os
 import re
 
 import discord
@@ -6,6 +8,8 @@ from discord.ext import commands
 from utils.account_store import AccountStore
 from utils.r6_client import R6Client
 
+log = logging.getLogger(__name__)
+
 # What people type -> what the API calls it
 PLATFORMS = {
     "pc": "uplay", "uplay": "uplay", "ubi": "uplay",
@@ -13,10 +17,18 @@ PLATFORMS = {
     "xbox": "xbl", "xbl": "xbl",
 }
 PLATFORM_NAMES = {"uplay": "PC", "psn": "PlayStation", "xbl": "Xbox"}
-DEFAULT_PLATFORM = "uplay"
 
 TIERS = ["Copper", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Champion"]
 DIVISIONS = ["V", "IV", "III", "II", "I"]
+
+
+def default_platform() -> str:
+    """The platform used when a command doesn't name one. Set with R6_DEFAULT_PLATFORM."""
+    value = os.getenv("R6_DEFAULT_PLATFORM", "").strip().lower() or "pc"
+    if value not in PLATFORMS:
+        log.warning("Unknown R6_DEFAULT_PLATFORM %r, using pc", value)
+        value = "pc"
+    return PLATFORMS[value]
 
 
 def rank_name(rank_id: int) -> str:
@@ -81,6 +93,7 @@ class Siege(commands.Cog):
         self.bot = bot
         self.client = R6Client()
         self.accounts = AccountStore("data/r6_accounts.json")
+        self.default_platform = default_platform()
 
     async def cog_check(self, ctx: commands.Context):
         if not self.client.api_key:
@@ -93,7 +106,7 @@ class Siege(commands.Cog):
         """Returns (name, platform), or None if it already sent an error message."""
         name, mention_id, platform = parse_siege_args(text)
         if name:
-            return name, platform or DEFAULT_PLATFORM
+            return name, platform or self.default_platform
 
         account = await self.accounts.get_account(mention_id or ctx.author.id)
         if account:
@@ -231,7 +244,7 @@ class Siege(commands.Cog):
         if not name:
             await ctx.send("Please include your username, e.g. `!r6setaccount wad2k pc`.")
             return
-        platform = platform or DEFAULT_PLATFORM
+        platform = platform or self.default_platform
 
         status, _ = await self.client.get_profile(name, platform)
         if status != 200:
