@@ -251,7 +251,7 @@ class Siege(commands.Cog):
             embed.add_field(name=last[0], value=last[1])
         await ctx.send(embed=embed)
 
-    @commands.command(name="r6stats")
+    @commands.command(name="r6stats", aliases=["stats"])
     async def r6stats(self, ctx: commands.Context, *, args: str = ""):
         """!r6stats [username] [platform]  e.g. !r6stats wad2k pc  |  or just !r6stats if you've set an account"""
         player = await self.resolve_player(ctx, args)
@@ -276,7 +276,7 @@ class Siege(commands.Cog):
         embed.description = "\n".join(filter(None, notes))
         await ctx.send(embed=embed)
 
-    @commands.command(name="r6ops")
+    @commands.command(name="r6ops", aliases=["ops"])
     async def r6ops(self, ctx: commands.Context, *, args: str = ""):
         """!r6ops [username] [platform]  e.g. !r6ops wad2k pc  |  or just !r6ops if you've set an account"""
         player = await self.resolve_player(ctx, args)
@@ -344,7 +344,7 @@ class Siege(commands.Cog):
             )
         await ctx.send(message)
 
-    @commands.command(name="r6setdefault")
+    @commands.command(name="r6setdefault", aliases=["setdefault"])
     async def r6setdefault(self, ctx: commands.Context, platform: str):
         """!r6setdefault <platform>  e.g. !r6setdefault xbox"""
         platform = PLATFORMS.get(platform.lower())
