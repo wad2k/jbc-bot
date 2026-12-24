@@ -86,7 +86,7 @@ These need an `R6_API_KEY` in the bot's `.env` (from [r6.arenyze.com](https://r6
 `[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. Results are kept for 5 minutes, as the free API plan allows 300 requests a day. If the API only has older data, the reply says how old it is.
 
 **`!r6rank [username] [platform]`**
-Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Duo and Flex) played this season.
+Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Duo and Flex) played this season. If there are none, it shows the last season the player was ranked in.
 ```
 !r6rank wad2k
 !r6rank wad2k xbox

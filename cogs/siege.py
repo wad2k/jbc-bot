@@ -22,6 +22,9 @@ PLATFORM_ARGS = {"uplay": "pc", "psn": "psn", "xbl": "xbox"}
 
 TIERS = ["Copper", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Champion"]
 DIVISIONS = ["V", "IV", "III", "II", "I"]
+RANKED_2_SEASON = 28  # Y7S4, older seasons use different rank ids
+RANKED_3_SEASON = 42  # Y11S2
+CHAMPION_ID = 36
 LEGEND_POINTS = 5000  # Legend keeps Champion I's rank id, so only the points tell them apart
 
 PLAYLISTS = {
@@ -91,6 +94,41 @@ def season_boards(data: dict) -> dict:
     if current is None:
         current = max((season.get("season_id", 0) for season in boards.values()), default=0)
     return {k: v for k, v in boards.items() if v.get("season_id") == current}
+
+
+def last_ranked(data: dict):
+    """Returns (season name, text) for the last season the player finished with a rank, or None."""
+    segments = ((data.get("seasons") or {}).get("data") or {}).get("segments") or []
+    seasons = {}
+    for segment in segments:
+        attributes = segment.get("attributes") or {}
+        stats = {k: (v or {}).get("value") or 0 for k, v in (segment.get("stats") or {}).items()}
+        season = attributes.get("season") or 0
+        if attributes.get("sessionType") == "ranked" and stats.get("rank") and season >= RANKED_2_SEASON:
+            seasons[season] = (segment.get("metadata") or {}, stats)
+    if not seasons:
+        return None
+
+    season = max(seasons)
+    metadata, stats = seasons[season]
+
+    def text(rank_id, points):
+        # Champion had no divisions before Ranked 3.0
+        if season < RANKED_3_SEASON and rank_id == CHAMPION_ID:
+            return f"Champion — {points:,} RP"
+        return rank_text(rank_id, points)
+
+    totals = {
+        "kills": stats.get("kills", 0),
+        "deaths": stats.get("deaths", 0),
+        "match_outcomes": {"wins": stats.get("matchesWon", 0), "losses": stats.get("matchesLost", 0)},
+    }
+    name = f"Last ranked: {metadata.get('name', 'Unknown')} ({metadata.get('shortName', season)})"
+    return name, (
+        f"**{text(stats['rank'], stats.get('rankPoints', 0))}**\n"
+        f"Peak: {text(stats.get('maxRank', 0), stats.get('maxRankPoints', 0))}\n"
+        f"{record({'season_statistics': totals})}"
+    )
 
 
 def stale_note(block: dict):
@@ -209,6 +247,8 @@ class Siege(commands.Cog):
             )
         notes = [None if embed.fields else "No ranked games this season.", stale_note(data.get("stats"))]
         embed.description = "\n".join(filter(None, notes))
+        if not embed.fields and (last := last_ranked(data)):
+            embed.add_field(name=last[0], value=last[1])
         await ctx.send(embed=embed)
 
     @commands.command(name="r6stats")
