@@ -23,7 +23,7 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
 | `!myaccount` | Shows your saved account |
 | `!clearaccount` | Removes your saved account |
 | `!r6rank [username] [platform]` | Shows R6 rank, RP and W/L for each ranked playlist |
-| `!r6stats [username] [platform] [pubs]` | Shows R6 level, W/L and K/D for ranked this season, or pubs |
+| `!r6stats [username] [platform] [pubs] [lifetime]` | Shows R6 level, W/L and K/D for ranked this season, or pubs or lifetime |
 | `!r6ops [username] [platform] [pubs]` | Shows most played R6 operators in ranked, or pubs |
 | `!r6setaccount <username> [platform]` | Saves your R6 username so you can skip it in other R6 commands |
 | `!r6setdefault <platform>` | Picks which of your saved R6 accounts is used by default |
@@ -105,13 +105,14 @@ Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Du
 !r6rank
 ```
 
-**`!r6stats [username] [platform] [pubs]`**
-Shows level, plus W/L and K/D for each ranked playlist played this season. If there are none, it shows the last season the player was ranked in. Add `pubs` for the unranked playlists instead.
+**`!r6stats [username] [platform] [pubs] [lifetime]`**
+Shows level, plus W/L and K/D for each ranked playlist played this season. If there are none, it shows the last season the player was ranked in. Add `pubs` for the unranked playlists instead, and `lifetime` for total matches, wins and K/D across all seasons. You can use both.
 ```
 !r6stats wad2k
 !r6stats
 !r6stats pubs
-!r6stats wad2k xbox pubs
+!r6stats lifetime
+!r6stats wad2k xbox pubs lifetime
 ```
 
 **`!r6ops [username] [platform] [pubs]`**

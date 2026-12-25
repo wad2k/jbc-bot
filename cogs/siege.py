@@ -20,6 +20,8 @@ PLATFORMS = {
 PLATFORM_NAMES = {"uplay": "PC", "psn": "PlayStation", "xbl": "Xbox"}
 PLATFORM_ARGS = {"uplay": "pc", "psn": "psn", "xbl": "xbox"}
 
+FLAGS = {"pubs": "pubs", "pub": "pubs", "lifetime": "lifetime", "alltime": "lifetime"}
+
 PUBS_MODES = ("quick-match", "standard")  # the API only takes one mode at a time
 
 TIERS = ["Copper", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Champion"]
@@ -79,18 +81,45 @@ def parse_siege_args(text: str):
     return text.strip('"').strip() or None, None, platform
 
 
-def take_pubs_flag(text: str):
-    """Splits a "pubs" flag off "[player] [platform] [pubs]". Works either side of the platform."""
+def take_flags(text: str):
+    """
+    Splits flags off "[player] [platform] [flags]" and returns (rest, set of flags).
+    Flags go at the end, in any order and either side of the platform.
+    """
     words = text.split()
-    for i in (-1, -2):
-        if len(words) < -i:
-            break
-        if words[i].lower().lstrip("-") in ("pub", "pubs"):
+    flags = set()
+    platform_seen = False
+    for i in reversed(range(len(words))):
+        word = words[i].lower()
+        if flag := FLAGS.get(word.lstrip("-")):
+            flags.add(flag)
             del words[i]
-            return " ".join(words), True
-        if words[i].lower() not in PLATFORMS:
+        elif word in PLATFORMS and not platform_seen:
+            platform_seen = True
+        else:
             break
-    return text, False
+    return " ".join(words) if flags else text, flags
+
+
+def lifetime_record(data: dict, session_types: tuple):
+    """Adds up all-time totals for the given playlists. None if the API has none."""
+    segments = ((data.get("seasons") or {}).get("data") or {}).get("segments") or []
+    totals = dict.fromkeys(("matchesPlayed", "matchesWon", "kills", "deaths"), 0)
+    for segment in segments:
+        session_type = (segment.get("attributes") or {}).get("sessionType")
+        if segment.get("type") == "gamemode" and session_type in session_types:
+            for stat in totals:
+                totals[stat] += ((segment.get("stats") or {}).get(stat) or {}).get("value") or 0
+
+    matches, wins, kills, deaths = totals.values()
+    if not matches:
+        return None
+    # No losses or win rate: wins and losses often don't add up to the matches played,
+    # and losses are far too low for some players
+    return (
+        f"{matches:,} matches, {wins:,} wins\n"
+        f"{kills / max(deaths, 1):.2f} K/D ({kills:,}/{deaths:,})"
+    )
 
 
 def is_ranked(board_id: str) -> bool:
@@ -285,8 +314,9 @@ class Siege(commands.Cog):
 
     @commands.command(name="r6stats", aliases=["stats"])
     async def r6stats(self, ctx: commands.Context, *, args: str = ""):
-        """!r6stats [username] [platform] [pubs]  e.g. !r6stats wad2k pc pubs  |  or just !r6stats if you've set an account"""
-        args, pubs = take_pubs_flag(args)
+        """!r6stats [username] [platform] [pubs] [lifetime]  e.g. !r6stats wad2k pc pubs  |  or just !r6stats if you've set an account"""
+        args, flags = take_flags(args)
+        pubs, lifetime = "pubs" in flags, "lifetime" in flags
         player = await self.resolve_player(ctx, args)
         if player is None:
             return
@@ -297,25 +327,32 @@ class Siege(commands.Cog):
             await self.send_api_error(ctx, status, name, platform)
             return
 
-        embed = self.embed(name, platform, "Pubs This Season" if pubs else "Ranked This Season", data)
+        kind, period = "Pubs" if pubs else "Ranked", "Lifetime" if lifetime else "This Season"
+        embed = self.embed(name, platform, f"{kind} {period}", data)
         level = (data.get("account") or {}).get("level")
-        for board_id, season in season_boards(data).items():
-            if is_ranked(board_id) != pubs:
-                embed.add_field(name=board_title(board_id), value=record(season))
+        if lifetime:
+            total = lifetime_record(data, ("quickplay",) if pubs else ("ranked", "ranked-solo"))
+            if total:
+                embed.add_field(name=kind, value=total)
+        else:
+            for board_id, season in season_boards(data).items():
+                if is_ranked(board_id) != pubs:
+                    embed.add_field(name=board_title(board_id), value=record(season))
         notes = [
             f"Level {level}" if level else None,
-            None if embed.fields else f"No {'pubs' if pubs else 'ranked games'} this season.",
+            None if embed.fields else f"No {'pubs' if pubs else 'ranked games'} {'found' if lifetime else 'this season'}.",
             stale_note(data.get("stats")),
         ]
         embed.description = "\n".join(filter(None, notes))
-        if not pubs and not embed.fields and (last := last_ranked(data)):
+        if not (pubs or lifetime or embed.fields) and (last := last_ranked(data)):
             embed.add_field(name=last[0], value=last[1])
         await ctx.send(embed=embed)
 
     @commands.command(name="r6ops", aliases=["ops"])
     async def r6ops(self, ctx: commands.Context, *, args: str = ""):
         """!r6ops [username] [platform] [pubs]  e.g. !r6ops wad2k pc pubs  |  or just !r6ops if you've set an account"""
-        args, pubs = take_pubs_flag(args)
+        args, flags = take_flags(args)  # always covers all seasons, so lifetime changes nothing
+        pubs = "pubs" in flags
         player = await self.resolve_player(ctx, args)
         if player is None:
             return
