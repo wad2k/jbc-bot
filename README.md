@@ -23,8 +23,8 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
 | `!myaccount` | Shows your saved account |
 | `!clearaccount` | Removes your saved account |
 | `!r6rank [username] [platform]` | Shows R6 rank, RP and W/L for each ranked playlist |
-| `!r6stats [username] [platform]` | Shows R6 level, W/L and K/D for this season |
-| `!r6ops [username] [platform]` | Shows most played R6 operators |
+| `!r6stats [username] [platform] [pubs]` | Shows R6 level, W/L and K/D for ranked this season, or pubs |
+| `!r6ops [username] [platform] [pubs]` | Shows most played R6 operators in ranked, or pubs |
 | `!r6setaccount <username> [platform]` | Saves your R6 username so you can skip it in other R6 commands |
 | `!r6setdefault <platform>` | Picks which of your saved R6 accounts is used by default |
 | `!r6myaccount` | Shows your saved R6 accounts |
@@ -105,18 +105,21 @@ Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Du
 !r6rank
 ```
 
-**`!r6stats [username] [platform]`**
-Shows level, plus W/L and K/D for every playlist played this season.
+**`!r6stats [username] [platform] [pubs]`**
+Shows level, plus W/L and K/D for each ranked playlist played this season. If there are none, it shows the last season the player was ranked in. Add `pubs` for the unranked playlists instead.
 ```
 !r6stats wad2k
 !r6stats
+!r6stats pubs
+!r6stats wad2k xbox pubs
 ```
 
-**`!r6ops [username] [platform]`**
-Lists the five most played attackers and defenders, with rounds played, K/D and round win rate, across all seasons.
+**`!r6ops [username] [platform] [pubs]`**
+Lists the five most played attackers and defenders in ranked, with rounds played, K/D and round win rate, across all seasons. Add `pubs` for Quick Match and Standard instead.
 ```
 !r6ops wad2k
 !r6ops
+!r6ops pubs
 ```
 
 **`!r6setaccount <username> [platform]`**

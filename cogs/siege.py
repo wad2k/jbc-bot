@@ -20,6 +20,8 @@ PLATFORMS = {
 PLATFORM_NAMES = {"uplay": "PC", "psn": "PlayStation", "xbl": "Xbox"}
 PLATFORM_ARGS = {"uplay": "pc", "psn": "psn", "xbl": "xbox"}
 
+PUBS_MODES = ("quick-match", "standard")  # the API only takes one mode at a time
+
 TIERS = ["Copper", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Champion"]
 DIVISIONS = ["V", "IV", "III", "II", "I"]
 RANKED_2_SEASON = 28  # Y7S4, older seasons use different rank ids
@@ -31,7 +33,7 @@ PLAYLISTS = {
     "ranked_solo": "Ranked Solo/Duo",
     "ranked": "Ranked Flex",
     "standard": "Standard",
-    "casual": "Casual",
+    "casual": "Quick Match",
 }
 
 
@@ -75,6 +77,36 @@ def parse_siege_args(text: str):
     if mention := re.fullmatch(r"<@!?(\d+)>", text):
         return None, int(mention.group(1)), platform
     return text.strip('"').strip() or None, None, platform
+
+
+def take_pubs_flag(text: str):
+    """Splits a "pubs" flag off "[player] [platform] [pubs]". Works either side of the platform."""
+    words = text.split()
+    for i in (-1, -2):
+        if len(words) < -i:
+            break
+        if words[i].lower().lstrip("-") in ("pub", "pubs"):
+            del words[i]
+            return " ".join(words), True
+        if words[i].lower() not in PLATFORMS:
+            break
+    return text, False
+
+
+def is_ranked(board_id: str) -> bool:
+    return "ranked" in board_id and "unranked" not in board_id
+
+
+def total_operators(responses: list) -> list:
+    """Adds up each operator's numbers across responses for different modes."""
+    totals = {}
+    for data in responses:
+        for op in (data.get("operators") or {}).get("operators") or []:
+            key = (op.get("operator", "Unknown").strip(), op.get("side") or "Operator")
+            total = totals.setdefault(key, {"operator": key[0], "side": key[1]})
+            for stat in ("roundsPlayed", "wins", "kills", "deaths"):
+                total[stat] = total.get(stat, 0) + (op.get(stat) or 0)
+    return [op for op in totals.values() if op["roundsPlayed"]]
 
 
 def season_boards(data: dict) -> dict:
@@ -234,7 +266,7 @@ class Siege(commands.Cog):
         # Ranked is split into more than one playlist (Solo/Duo and Flex), so show each
         embed = self.embed(name, platform, "Ranked", data)
         for board_id, season in season_boards(data).items():
-            if "ranked" not in board_id or "unranked" in board_id:
+            if not is_ranked(board_id):
                 continue
             profile = season.get("profile") or {}
             embed.add_field(
@@ -253,7 +285,8 @@ class Siege(commands.Cog):
 
     @commands.command(name="r6stats", aliases=["stats"])
     async def r6stats(self, ctx: commands.Context, *, args: str = ""):
-        """!r6stats [username] [platform]  e.g. !r6stats wad2k pc  |  or just !r6stats if you've set an account"""
+        """!r6stats [username] [platform] [pubs]  e.g. !r6stats wad2k pc pubs  |  or just !r6stats if you've set an account"""
+        args, pubs = take_pubs_flag(args)
         player = await self.resolve_player(ctx, args)
         if player is None:
             return
@@ -264,58 +297,59 @@ class Siege(commands.Cog):
             await self.send_api_error(ctx, status, name, platform)
             return
 
-        embed = self.embed(name, platform, "This Season", data)
+        embed = self.embed(name, platform, "Pubs This Season" if pubs else "Ranked This Season", data)
         level = (data.get("account") or {}).get("level")
         for board_id, season in season_boards(data).items():
-            embed.add_field(name=board_title(board_id), value=record(season))
+            if is_ranked(board_id) != pubs:
+                embed.add_field(name=board_title(board_id), value=record(season))
         notes = [
             f"Level {level}" if level else None,
-            None if embed.fields else "No games this season.",
+            None if embed.fields else f"No {'pubs' if pubs else 'ranked games'} this season.",
             stale_note(data.get("stats")),
         ]
         embed.description = "\n".join(filter(None, notes))
+        if not pubs and not embed.fields and (last := last_ranked(data)):
+            embed.add_field(name=last[0], value=last[1])
         await ctx.send(embed=embed)
 
     @commands.command(name="r6ops", aliases=["ops"])
     async def r6ops(self, ctx: commands.Context, *, args: str = ""):
-        """!r6ops [username] [platform]  e.g. !r6ops wad2k pc  |  or just !r6ops if you've set an account"""
+        """!r6ops [username] [platform] [pubs]  e.g. !r6ops wad2k pc pubs  |  or just !r6ops if you've set an account"""
+        args, pubs = take_pubs_flag(args)
         player = await self.resolve_player(ctx, args)
         if player is None:
             return
         name, platform = player
 
-        status, data = await self.client.get_operators(name, platform)
-        if status != 200:
-            await self.send_api_error(ctx, status, name, platform)
-            return
+        responses = []
+        for mode in PUBS_MODES if pubs else ("ranked",):
+            status, data = await self.client.get_operators(name, platform, mode)
+            if status != 200:
+                await self.send_api_error(ctx, status, name, platform)
+                return
+            responses.append(data)
 
-        operators = (data.get("operators") or {}).get("operators") or []
-        operators = [op for op in operators if op.get("roundsPlayed")]
+        operators = total_operators(responses)
         if not operators:
-            await ctx.send(f"No operator stats found for `{name}`.")
+            await ctx.send(f"No {'pubs' if pubs else 'ranked'} operator stats found for `{name}`.")
             return
 
-        embed = self.embed(name, platform, "Top Operators", data)
+        embed = self.embed(name, platform, f"Top {'Pubs' if pubs else 'Ranked'} Operators", data)
         # Attackers and defenders separately, most played first
         sides = {}
         for op in sorted(operators, key=lambda op: op["roundsPlayed"], reverse=True):
-            sides.setdefault((op.get("side") or "Operator").title(), []).append(op)
-        for side, ops in sides.items():
-            lines = []
-            for op in ops[:5]:
-                line = f"**{op.get('operator', 'Unknown').strip().title()}** — {op['roundsPlayed']} rounds"
-                if op.get("kd") is not None:
-                    line += f" • {op['kd']:.2f} K/D"
-                if op.get("winPercent") is not None:
-                    line += f" • {op['winPercent']:.0f}% of rounds won"
-                lines.append(line)
+            sides.setdefault(op["side"].title(), []).append(op)
+        for side, ops in sorted(sides.items()):  # attackers first
+            lines = [
+                f"**{op['operator'].title()}** — {op['roundsPlayed']} rounds"
+                f" • {op['kills'] / max(op['deaths'], 1):.2f} K/D"
+                f" • {op['wins'] / op['roundsPlayed']:.0%} of rounds won"
+                for op in ops[:5]
+            ]
             embed.add_field(name=f"{side}s", value="\n".join(lines), inline=False)
 
-        season = (data.get("filters") or {}).get("seasonYear")
-        if season:
-            seasons = "All seasons" if season == "all" else season
-            embed.set_footer(text=f"{PLATFORM_NAMES[platform]} • {seasons}")
-        embed.description = stale_note(data) or stale_note(data["operators"])
+        embed.set_footer(text=f"{PLATFORM_NAMES[platform]} • All seasons")
+        embed.description = next(filter(None, (stale_note(data) for data in responses)), None)
         await ctx.send(embed=embed)
 
     @commands.command(name="r6setaccount")
