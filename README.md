@@ -14,6 +14,7 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
  
 | Command | What it does |
 | --- | --- |
+| `!setgame [val \| r6]` | Picks your main game, which `!rank` and the account commands use |
 | `!rank [name#tag] [region]` | Shows current rank and RR |
 | `!todayrr [name#tag] [region]` | Shows net RR and W/L over the last 14 hours |
 | `!recentgames [name#tag] [region] [count]` | Shows recent competitive games with agent, K/D/A and RR |
@@ -22,13 +23,24 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
 | `!myaccount` | Shows your saved account |
 | `!clearaccount` | Removes your saved account |
 | `!r6rank [username] [platform]` | Shows R6 rank, RP and W/L for each ranked playlist |
-| `!r6stats [username] [platform]` | Shows R6 level, W/L and K/D for this season |
-| `!r6ops [username] [platform]` | Shows most played R6 operators |
+| `!r6stats [username] [platform] [pubs] [lifetime]` | Shows R6 level, W/L and K/D for ranked this season, or pubs or lifetime |
+| `!r6ops [username] [platform] [pubs]` | Shows most played R6 operators in ranked, or pubs |
 | `!r6setaccount <username> [platform]` | Saves your R6 username so you can skip it in other R6 commands |
 | `!r6setdefault <platform>` | Picks which of your saved R6 accounts is used by default |
 | `!r6myaccount` | Shows your saved R6 accounts |
 | `!r6clearaccount [platform]` | Removes your saved R6 accounts, or just one |
  
+### Main game
+
+**`!setgame [val | r6]`**
+Picks which game `!rank`, `!setaccount`, `!myaccount` and `!clearaccount` use for you. It's Valorant until you change it. Leave out the game to see your current one.
+```
+!setgame r6
+!rank
+```
+
+To use a game that isn't your main one, put `val` or `r6` in front, e.g. `!valrank` or `!r6rank`. Anything with a `name#tag` always goes to Valorant.
+
 ### Stats
  
 **`!rank [name#tag] [region]`**
@@ -83,7 +95,7 @@ Removes your saved account.
 
 These need an `R6_API_KEY` in the bot's `.env` (from [r6.arenyze.com](https://r6.arenyze.com/)).
 
-`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. Results are kept for 5 minutes, as the free API plan allows 300 requests a day. If the API only has older data, the reply says how old it is.
+`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. `!stats`, `!ops` and `!setdefault` work as shorter versions of `!r6stats`, `!r6ops` and `!r6setdefault`, whatever your main game is. Results are kept for 5 minutes, as the free API plan allows 300 requests a day. If the API only has older data, the reply says how old it is.
 
 **`!r6rank [username] [platform]`**
 Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Duo and Flex) played this season. If there are none, it shows the last season the player was ranked in.
@@ -93,18 +105,22 @@ Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Du
 !r6rank
 ```
 
-**`!r6stats [username] [platform]`**
-Shows level, plus W/L and K/D for every playlist played this season.
+**`!r6stats [username] [platform] [pubs] [lifetime]`**
+Shows level, plus W/L and K/D for each ranked playlist played this season. If there are none, it shows the last season the player was ranked in. Add `pubs` for the unranked playlists instead, and `lifetime` for total matches, wins and K/D across all seasons. You can use both.
 ```
 !r6stats wad2k
 !r6stats
+!r6stats pubs
+!r6stats lifetime
+!r6stats wad2k xbox pubs lifetime
 ```
 
-**`!r6ops [username] [platform]`**
-Lists the five most played attackers and defenders, with rounds played, K/D and round win rate, across all seasons.
+**`!r6ops [username] [platform] [pubs]`**
+Lists the five most played attackers and defenders in ranked, with rounds played, K/D and round win rate, across all seasons. Add `pubs` for Quick Match and Standard instead.
 ```
 !r6ops wad2k
 !r6ops
+!r6ops pubs
 ```
 
 **`!r6setaccount <username> [platform]`**

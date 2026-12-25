@@ -45,7 +45,7 @@ class R6Client:
     async def get_profile(self, name: str, platform: str):
         return await self._get("/v2/profile", {"nameOnPlatform": name, "platformType": platform})
 
-    async def get_operators(self, name: str, platform: str, modes: str = "all"):
+    async def get_operators(self, name: str, platform: str, modes: str):
         return await self._get(
             "/v2/operators", {"nameOnPlatform": name, "platformType": platform, "modes": modes}
         )

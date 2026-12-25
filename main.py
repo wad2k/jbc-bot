@@ -20,6 +20,7 @@ INITIAL_EXTENSIONS = [
     "cogs.valorant",
     "cogs.football",
     "cogs.siege",
+    "cogs.games",
 ]
 
 @bot.event
