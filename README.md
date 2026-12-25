@@ -14,7 +14,7 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
  
 | Command | What it does |
 | --- | --- |
-| `!setgame [val \| r6]` | Picks your main game, which `!rank` and the account commands use |
+| `!setgame [val \| r6]` | Picks your main game, which `!rank`, `!recentgames` and the account commands use |
 | `!rank [name#tag] [region]` | Shows current rank and RR |
 | `!todayrr [name#tag] [region]` | Shows net RR and W/L over the last 14 hours |
 | `!recentgames [name#tag] [region] [count]` | Shows recent competitive games with agent, K/D/A and RR |
@@ -25,6 +25,8 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
 | `!r6rank [username] [platform]` | Shows R6 rank, RP and W/L for each ranked playlist |
 | `!r6stats [username] [platform] [pubs] [lifetime]` | Shows R6 level, W/L and K/D for ranked this season, or pubs or lifetime |
 | `!r6ops [username] [platform] [pubs]` | Shows most played R6 operators in ranked, or pubs |
+| `!r6track <on \| off> [platform]` | Starts or stops saving your R6 games |
+| `!r6recentgames [@mention] [count]` | Shows R6 games saved since you turned tracking on |
 | `!r6setaccount <username> [platform]` | Saves your R6 username so you can skip it in other R6 commands |
 | `!r6setdefault <platform>` | Picks which of your saved R6 accounts is used by default |
 | `!r6myaccount` | Shows your saved R6 accounts |
@@ -33,7 +35,7 @@ Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention
 ### Main game
 
 **`!setgame [val | r6]`**
-Picks which game `!rank`, `!setaccount`, `!myaccount` and `!clearaccount` use for you. It's Valorant until you change it. Leave out the game to see your current one.
+Picks which game `!rank`, `!recentgames`, `!setaccount`, `!myaccount` and `!clearaccount` use for you. It's Valorant until you change it. Leave out the game to see your current one.
 ```
 !setgame r6
 !rank
@@ -95,7 +97,7 @@ Removes your saved account.
 
 These need an `R6_API_KEY` in the bot's `.env` (from [r6.arenyze.com](https://r6.arenyze.com/)).
 
-`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. `!stats`, `!ops` and `!setdefault` work as shorter versions of `!r6stats`, `!r6ops` and `!r6setdefault`, whatever your main game is. Results are kept for 5 minutes, as the free API plan allows 300 requests a day. If the API only has older data, the reply says how old it is.
+`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. `!stats`, `!ops` and `!setdefault` work as shorter versions of `!r6stats`, `!r6ops` and `!r6setdefault`, whatever your main game is. Results are kept for 5 minutes, as the free API plan allows 400 stats requests a day. If the API only has older data, the reply says how old it is.
 
 **`!r6rank [username] [platform]`**
 Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Duo and Flex) played this season. If there are none, it shows the last season the player was ranked in.
@@ -121,6 +123,23 @@ Lists the five most played attackers and defenders in ranked, with rounds played
 !r6ops wad2k
 !r6ops
 !r6ops pubs
+```
+
+**`!r6track <on | off> [platform]`**
+Starts saving games for your saved R6 account. The API has no match history, so the bot checks your totals every hour and saves what changed. Turning it off deletes the saved games. Up to 10 people can be tracked at once.
+```
+!r6track on
+!r6track on xbox
+!r6track off
+```
+
+**`!r6recentgames [@mention] [count]`**
+Lists the games saved since tracking was turned on, with W/L, K/D and RP change. The API only updates every few hours, so games played close together show up as one entry. "Seen" is when the bot noticed them, not when they were played. A single ranked game also shows the round score, when the API has it.
+`count` is how many entries to show: 1-10, default 5.
+```
+!r6recentgames
+!r6recentgames 8
+!r6recentgames @someone
 ```
 
 **`!r6setaccount <username> [platform]`**
