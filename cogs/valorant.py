@@ -49,9 +49,9 @@ class Valorant(commands.Cog):
             )
         return None
 
-    @commands.command(name="rank")
+    @commands.command(name="valrank")
     async def rank(self, ctx: commands.Context, *, args: str = ""):
-        """!rank [name#tag] [region]  e.g. !rank wad2k#jbc  |  or just !rank if you've set an account"""
+        """!valrank [name#tag] [region]  e.g. !valrank wad2k#jbc  |  or just !valrank if you've set an account"""
         player = await self.resolve_player(ctx, args)
         if player is None:
             return
@@ -124,9 +124,9 @@ class Valorant(commands.Cog):
 
         await ctx.send(embed=embed)
 
-    @commands.command(name="recentgames")
+    @commands.command(name="valrecentgames")
     async def recentgames(self, ctx: commands.Context, *, args: str = ""):
-        """!recentgames [name#tag] [region] [count]  e.g. !recentgames wad2k#jbc eu 8  |  or just !recentgames"""
+        """!valrecentgames [name#tag] [region] [count]  e.g. !valrecentgames wad2k#jbc eu 8  |  or just !valrecentgames"""
         player = await self.resolve_player(ctx, args, allow_count=True)
         if player is None:
             return
@@ -254,7 +254,7 @@ class Valorant(commands.Cog):
         embed.set_image(url="attachment://crosshair.png")
         await ctx.send(embed=embed, file=file)
 
-    @commands.command(name="setaccount")
+    @commands.command(name="valsetaccount")
     async def setaccount(self, ctx: commands.Context, *, args: str):
         """!setaccount <name>#<tag> [region]  e.g. !setaccount wad2k#jbc"""
         try:
@@ -281,18 +281,18 @@ class Valorant(commands.Cog):
         await self.accounts.set_account(ctx.author.id, name=name, tag=tag, region=region)
         await ctx.send(f"✅ Account set to `{name}#{tag}` ({region}). Future commands will use this by default.")
 
-    @commands.command(name="myaccount")
+    @commands.command(name="valmyaccount")
     async def myaccount(self, ctx: commands.Context):
-        """!myaccount  — shows the account you've saved"""
+        """!valmyaccount  — shows the account you've saved"""
         account = await self.accounts.get_account(ctx.author.id)
         if not account:
             await ctx.send("You haven't set an account yet. Use `!setaccount name#tag`.")
             return
         await ctx.send(f"Your saved account: `{account['name']}#{account['tag']}` ({account.get('region', 'eu')})")
 
-    @commands.command(name="clearaccount")
+    @commands.command(name="valclearaccount")
     async def clearaccount(self, ctx: commands.Context):
-        """!clearaccount  — removes your saved account"""
+        """!valclearaccount  — removes your saved account"""
         removed = await self.accounts.clear_account(ctx.author.id)
         if removed:
             await ctx.send("Your saved account has been removed.")
