@@ -2,6 +2,7 @@ RESPONSES = {
     "jbc bot": "hi",
     "ano": "hello ano",
     "vookum": "AI LONDON OPEN THAT SHIT UP",
+    "mwenya": "icl Mwenya lowk top 5",
     "joe": "joepip",
     "jawad": "life is code",
     "junebug": "cult leader",
