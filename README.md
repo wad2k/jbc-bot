@@ -2,151 +2,109 @@
 
 a discord bot (WIP) with valorant, rainbow six siege and football (currently only chelsea) integrations, running on my homelab.
 
-## Commands
- 
-All commands use the `!` prefix. Arguments in `[square brackets]` are optional, and `<angle brackets>` are required.
- 
-Wherever a command takes `[name#tag]`, you can leave it out if you've saved an account with `!setaccount`. `[region]` defaults to `eu` (other options are `na`, `ap`, `kr`, `latam` and `br`).
+- [Basics](#basics)
+- [Main game](#main-game)
+- [Valorant](#valorant)
+- [Rainbow Six Siege](#rainbow-six-siege)
+- [Football](#football)
+- [Configuration](#configuration)
+- [Dev setup](#dev-setup-for-those-who-want-to-contribute-)
 
-Names with spaces work as they are: `!rank Some Name#tag`. You can also @mention someone to use their saved account: `!rank @someone`.
- 
-### Quick reference
- 
-| Command | What it does |
-| --- | --- |
-| `!setgame [val \| r6]` | Picks your main game, which `!rank` and the account commands use |
-| `!rank [name#tag] [region]` | Shows current rank and RR |
-| `!todayrr [name#tag] [region]` | Shows net RR and W/L over the last 14 hours |
-| `!recentgames [name#tag] [region] [count]` | Shows recent competitive games with agent, K/D/A and RR |
-| `!crosshair <code>` | Renders a preview image of a crosshair code |
-| `!setaccount <name#tag> [region]` | Saves your Riot ID so you can skip it in other commands |
-| `!myaccount` | Shows your saved account |
-| `!clearaccount` | Removes your saved account |
-| `!r6rank [username] [platform]` | Shows R6 rank, RP and W/L for each ranked playlist |
-| `!r6stats [username] [platform] [pubs] [lifetime]` | Shows R6 level, W/L and K/D for ranked this season, or pubs or lifetime |
-| `!r6ops [username] [platform] [pubs]` | Shows most played R6 operators in ranked, or pubs |
-| `!r6setaccount <username> [platform]` | Saves your R6 username so you can skip it in other R6 commands |
-| `!r6setdefault <platform>` | Picks which of your saved R6 accounts is used by default |
-| `!r6myaccount` | Shows your saved R6 accounts |
-| `!r6clearaccount [platform]` | Removes your saved R6 accounts, or just one |
- 
-### Main game
+## Basics
 
-**`!setgame [val | r6]`**
-Picks which game `!rank`, `!setaccount`, `!myaccount` and `!clearaccount` use for you. It's Valorant until you change it. Leave out the game to see your current one.
-```
-!setgame r6
-!rank
-```
+All commands start with `!`. Arguments in `[square brackets]` are optional, and `<angle brackets>` are required.
 
-To use a game that isn't your main one, put `val` or `r6` in front, e.g. `!valrank` or `!r6rank`. Anything with a `name#tag` always goes to Valorant.
+Save your account once and you can leave your name out of the other commands:
 
-### Stats
- 
-**`!rank [name#tag] [region]`**
-Shows the player's current rank and RR, with the rank icon.
-```
-!rank wad2k#jbc
-!rank wad2k#jbc na
-!rank
-```
- 
-**`!todayrr [name#tag] [region]`**
-Shows net RR gained or lost, and the win/loss count, for games played in the last 14 hours.
-```
-!todayrr wad2k#jbc
-!todayrr
-```
- 
-**`!recentgames [name#tag] [region] [count]`**
-Lists recent competitive games. Each game shows the map, agent, K/D/A (with KDA ratio), round score, RR change and how long ago it was played. The footer shows your W/L record, overall K/D and net RR.
-`count` is how many games to show: 1-10, default 5.
-```
-!recentgames
-!recentgames wad2k#jbc
-!recentgames wad2k#jbc eu 8
-!recentgames 8
-```
- 
-### Crosshair
- 
-**`!crosshair <code>`**
-Renders a preview image from a Valorant crosshair code.
-```
-!crosshair 0;P;h;0;0l;5;0v;3;0g;1;0o;2;0a;1;0f;0;1b;0
-```
- 
-### Saved account
- 
-**`!setaccount <name#tag> [region]`**
-Saves your Riot ID (and region) to your Discord user. The bot checks the account exists before saving it. Once set, you can run `!rank`, `!todayrr` and `!recentgames` with no arguments.
 ```
 !setaccount wad2k#jbc
-!setaccount wad2k#jbc na
+!rank
 ```
- 
-**`!myaccount`**
-Shows the account you currently have saved.
- 
-**`!clearaccount`**
-Removes your saved account.
 
-### Rainbow Six Siege
+You can also @mention someone to use their saved account, e.g. `!rank @someone`. Names with spaces work as they are, e.g. `!rank Some Name#tag`.
 
-These need an `R6_API_KEY` in the bot's `.env` (from [r6.arenyze.com](https://r6.arenyze.com/)).
+## Main game
 
-`[platform]` defaults to `pc` (other options are `psn` and `xbox`). To change the default for everyone, set `R6_DEFAULT_PLATFORM` in the `.env`, e.g. `R6_DEFAULT_PLATFORM=psn`. R6 accounts are saved separately from Valorant ones, and you can @mention someone here too. `!stats`, `!ops` and `!setdefault` work as shorter versions of `!r6stats`, `!r6ops` and `!r6setdefault`, whatever your main game is. Results are kept for 5 minutes, as the free API plan allows 300 requests a day. If the API only has older data, the reply says how old it is.
+These commands work for both Valorant and Siege, and use whichever is your main game. It's Valorant until you change it.
 
-**`!r6rank [username] [platform]`**
-Shows current rank, RP, peak rank, W/L and K/D for each ranked playlist (Solo/Duo and Flex) played this season. If there are none, it shows the last season the player was ranked in.
+| Command | What it does |
+| --- | --- |
+| `!setgame [val \| r6]` | Sets your main game, or shows your current one if you leave out the game |
+| `!rank [player]` | Shows rank |
+| `!setaccount <player>` | Saves your account |
+| `!myaccount` | Shows your saved account |
+| `!clearaccount` | Removes your saved account |
+
+To use a specific game, put `val` or `r6` in front, e.g. `!valrank` or `!r6rank`. Anything with a `name#tag` always goes to Valorant.
+
+## Valorant
+
+| Command | What it does |
+| --- | --- |
+| `!valrank [name#tag] [region]` | Shows current rank and RR |
+| `!todayrr [name#tag] [region]` | Shows net RR and W/L over the last 14 hours |
+| `!recentgames [name#tag] [region] [count]` | Shows recent competitive games with map, agent, K/D/A, score and RR |
+| `!crosshair <code>` | Renders a preview image of a crosshair code |
+| `!valsetaccount <name#tag> [region]` | Saves your Riot ID, after checking it exists |
+| `!valmyaccount` | Shows your saved account |
+| `!valclearaccount` | Removes your saved account |
+
+- `region` is `eu`, `na`, `ap`, `kr`, `latam` or `br`. It defaults to your saved region when using a saved account, and `eu` otherwise.
+- `count` is how many games to show, from 1 to 10. The default is 5.
+
 ```
-!r6rank wad2k
+!valrank wad2k#jbc na
+!recentgames 8
+!recentgames wad2k#jbc eu 8
+!crosshair 0;P;h;0;0l;5;0v;3;0g;1;0o;2;0a;1;0f;0;1b;0
+```
+
+## Rainbow Six Siege
+
+| Command | What it does |
+| --- | --- |
+| `!r6rank [username] [platform]` | Shows rank, RP, peak rank, W/L and K/D for each ranked playlist this season |
+| `!r6stats [username] [platform] [pubs] [lifetime]` | Shows level, plus W/L and K/D for each ranked playlist this season |
+| `!r6ops [username] [platform] [pubs]` | Shows the five most played attackers and defenders in ranked, across all seasons |
+| `!r6setaccount <username> [platform]` | Saves your username for a platform, after checking it exists |
+| `!r6setdefault <platform>` | Picks which saved account is used when you leave out the username |
+| `!r6myaccount` | Shows your saved accounts and which is the default |
+| `!r6clearaccount [platform]` | Removes all your saved accounts, or just the one for that platform |
+
+- `platform` is `pc`, `psn` or `xbox`. It defaults to your default saved account's platform when using a saved account, and `pc` otherwise.
+- You can save one account per platform. The first one you save is your default.
+- `pubs` shows unranked playlists instead of ranked.
+- `lifetime` shows total matches, wins and K/D across all seasons. You can combine it with `pubs`.
+- If there are no ranked games this season, `!r6rank` and `!r6stats` show the last season the player was ranked in.
+- `!stats`, `!ops` and `!setdefault` are shorter versions of `!r6stats`, `!r6ops` and `!r6setdefault`, whatever your main game is.
+- Results are kept for 5 minutes, as the free API plan allows 300 requests a day. If the API only has older data, the reply says how old it is.
+
+```
 !r6rank wad2k xbox
-!r6rank
-```
-
-**`!r6stats [username] [platform] [pubs] [lifetime]`**
-Shows level, plus W/L and K/D for each ranked playlist played this season. If there are none, it shows the last season the player was ranked in. Add `pubs` for the unranked playlists instead, and `lifetime` for total matches, wins and K/D across all seasons. You can use both.
-```
-!r6stats wad2k
-!r6stats
 !r6stats pubs
-!r6stats lifetime
 !r6stats wad2k xbox pubs lifetime
-```
-
-**`!r6ops [username] [platform] [pubs]`**
-Lists the five most played attackers and defenders in ranked, with rounds played, K/D and round win rate, across all seasons. Add `pubs` for Quick Match and Standard instead.
-```
-!r6ops wad2k
-!r6ops
-!r6ops pubs
-```
-
-**`!r6setaccount <username> [platform]`**
-Saves your R6 username for a platform to your Discord user. The bot checks the account exists before saving it. You can save one per platform, and the first one is your default.
-```
-!r6setaccount wad2k
-!r6setaccount wad2k xbox
-```
-
-**`!r6setdefault <platform>`**
-Picks which saved account is used when you leave out the username. Add a platform to use another one, e.g. `!r6rank pc`.
-```
 !r6setdefault xbox
 ```
 
-**`!r6myaccount`**
-Shows the R6 accounts you currently have saved, and which is the default.
+## Football
 
-**`!r6clearaccount [platform]`**
-Removes all your saved R6 accounts, or just the one for that platform.
-```
-!r6clearaccount
-!r6clearaccount xbox
-```
+| Command | What it does |
+| --- | --- |
+| `!nextmatch` | Shows Chelsea's next scheduled match, with kickoff in UK time |
+| `!lastresult` | Shows Chelsea's most recent result |
 
+## Configuration
 
-## Dev Setup (for those who want to contribute 🤓)
+The bot reads these from a `.env` file:
+
+| Variable | What it's for |
+| --- | --- |
+| `DISCORD_TOKEN` | Logging in to Discord (required) |
+| `HENRIK_API_KEY` | Valorant commands, from [HenrikDev](https://docs.henrikdev.xyz/) |
+| `R6_API_KEY` | Siege commands, from [r6.arenyze.com](https://r6.arenyze.com/) |
+| `FOOTBALL_API_KEY` | Football commands, from [football-data.org](https://www.football-data.org/) |
+| `R6_DEFAULT_PLATFORM` | Default Siege platform for everyone: `pc`, `psn` or `xbox` (optional, `pc` if not set) |
+
+## Dev setup (for those who want to contribute 🤓)
 
 Moved this stuff to the wiki.
