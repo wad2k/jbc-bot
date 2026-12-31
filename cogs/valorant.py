@@ -124,9 +124,9 @@ class Valorant(commands.Cog):
 
         await ctx.send(embed=embed)
 
-    @commands.command(name="recentgames")
+    @commands.command(name="valrecentgames")
     async def recentgames(self, ctx: commands.Context, *, args: str = ""):
-        """!recentgames [name#tag] [region] [count]  e.g. !recentgames wad2k#jbc eu 8  |  or just !recentgames"""
+        """!valrecentgames [name#tag] [region] [count]  e.g. !valrecentgames wad2k#jbc eu 8  |  or just !valrecentgames"""
         player = await self.resolve_player(ctx, args, allow_count=True)
         if player is None:
             return

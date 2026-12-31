@@ -45,13 +45,18 @@ class Games(commands.Cog):
         await self.main_games.set_account(ctx.author.id, game=choice)
         await ctx.send(
             f"✅ Your main game is now {GAME_NAMES[choice]}. "
-            "`!rank`, `!setaccount`, `!myaccount` and `!clearaccount` will use it."
+            "`!rank`, `!recentgames`, `!setaccount`, `!myaccount` and `!clearaccount` will use it."
         )
 
     @commands.command(name="rank")
     async def rank(self, ctx: commands.Context):
         """!rank [player]  — shows rank in your main game"""
         await self.run_for_game(ctx, "rank")
+
+    @commands.command(name="recentgames")
+    async def recentgames(self, ctx: commands.Context):
+        """!recentgames [player] [count]  — shows recent games in your main game"""
+        await self.run_for_game(ctx, "recentgames")
 
     @commands.command(name="setaccount")
     async def setaccount(self, ctx: commands.Context):

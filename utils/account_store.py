@@ -31,6 +31,10 @@ class AccountStore:
             data = self._read()
             return data.get(str(discord_id))
 
+    async def all_accounts(self):
+        async with self._lock:
+            return self._read()
+
     async def clear_account(self, discord_id: int):
         async with self._lock:
             data = self._read()
